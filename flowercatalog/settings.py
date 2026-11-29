@@ -38,7 +38,10 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
 
-    # Aplikacje lokalne projektu
+    # Biblioteki zewnętrzne
+    'rest_framework',
+
+    # Aplikacje lokalne
     'flowers.apps.FlowersConfig',
 ]
 
