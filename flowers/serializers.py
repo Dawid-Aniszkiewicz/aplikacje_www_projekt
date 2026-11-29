@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from .models import Flower, Category
+from django.utils import timezone
+from .models import Category, Color, Flower, CareGuide
 from django.contrib.auth.models import User
 
 
@@ -50,3 +51,114 @@ class FlowerSerializer(serializers.Serializer):
         instance.is_available = validated_data.get('is_available', instance.is_available)
         instance.save()
         return instance
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    flowers_count = serializers.IntegerField(source='flowers.count', read_only=True)
+
+    class Meta:
+        model = Category
+        fields = ['id', 'name', 'slug', 'description', 'flowers_count', 'created_at']
+        read_only_fields = ['id', 'created_at', 'flowers_count']
+
+
+class ColorSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Color
+        fields = ['id', 'name', 'slug']
+        read_only_fields = ['id']
+
+
+class CareGuideSerializer(serializers.ModelSerializer):
+    flower_name = serializers.ReadOnlyField(source='flower.name')
+    light_display = serializers.CharField(source='get_light_display', read_only=True)
+
+    class Meta:
+        model = CareGuide
+        fields = ['id', 'flower', 'flower_name', 'light', 'light_display',
+                  'watering_per_week', 'is_pet_safe', 'tips']
+        read_only_fields = ['id']
+
+
+class FlowerModelSerializer(serializers.ModelSerializer):
+    # 1. Pola pomocnicze tylko do odczytu (zamiast samych kluczy obcych ID)
+    category_name = serializers.ReadOnlyField(source='category.name')
+    added_by_username = serializers.ReadOnlyField(source='added_by.username')
+
+    # 2. Obsługa relacji ManyToMany (Kolory):
+    # - w odpowiedziach GET zwracamy pełne obiekty kolorów (id, name, slug)
+    colors_details = ColorSerializer(source='colors', many=True, read_only=True)
+    # - w żądaniach POST/PUT/PATCH przyjmujemy tablicę identyfikatorów, np. "color_ids": [1, 2]
+    color_ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Color.objects.all(),
+        source='colors',
+        write_only=True,
+        required=False
+    )
+
+    care_guide = CareGuideSerializer(read_only=True)
+
+    # 3. Pola dynamiczne wyliczane metodą (SerializerMethodField)
+    price_category = serializers.SerializerMethodField()
+    days_in_catalog = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Flower
+        fields = [
+            'id', 'name', 'latin_name', 'slug', 'category', 'category_name',
+            'added_by', 'added_by_username', 'colors_details', 'color_ids',
+            'description', 'height_cm', 'price', 'price_category', 'is_available',
+            'care_guide', 'days_in_catalog', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def get_price_category(self, obj) -> str:
+        """Zwraca kategorię cenową kwiatu: tani, średni lub drogi."""
+        if obj.price < 20:
+            return "tani"
+        elif obj.price < 100:
+            return "średni"
+        return "drogi"
+
+    def get_days_in_catalog(self, obj) -> int:
+        """Oblicza liczbę pełnych dni, od kiedy kwiat jest w katalogu."""
+        delta = timezone.now() - obj.created_at
+        return delta.days
+
+    # Walidacja na poziomie pojedynczego pola: maksymalna wysokość
+    def validate_height_cm(self, value):
+        if value > 500:
+            raise serializers.ValidationError("Kwiat nie może mieć więcej niż 500 cm wysokości.")
+        return value
+
+    # Walidacja na poziomie pojedynczego pola: nazwa łacińska
+    def validate_latin_name(self, value):
+        if value:
+            if not value.replace(' ', '').isalpha():
+                raise serializers.ValidationError("Nazwa łacińska może zawierać tylko litery i spacje.")
+            if not value[0].isupper():
+                raise serializers.ValidationError("Nazwa łacińska musi zaczynać się wielką literą.")
+        return value
+
+    # Walidacja krzyżowa na poziomie całego obiektu (obsługuje również częściowy PATCH!)
+    def validate(self, attrs):
+        # Pobieramy wartości ze słownika attrs, a przy metodzie PATCH posiłkujemy się istniejącą instancją
+        name = attrs.get('name', getattr(self.instance, 'name', ''))
+        latin_name = attrs.get('latin_name', getattr(self.instance, 'latin_name', ''))
+        price = attrs.get('price', getattr(self.instance, 'price', 0))
+        is_available = attrs.get('is_available', getattr(self.instance, 'is_available', True))
+
+        # Reguła biznesowa 1: dostępny kwiat musi mieć cenę większą niż 0.00 PLN
+        if is_available and price <= 0:
+            raise serializers.ValidationError({
+                "price": "Dostępny kwiat musi mieć cenę większą niż 0.00 PLN."
+            })
+
+        # Reguła biznesowa 2: nazwa łacińska nie może być taka sama jak nazwa polska
+        if latin_name and name.lower() == latin_name.lower():
+            raise serializers.ValidationError({
+                "latin_name": "Nazwa łacińska nie może być taka sama jak nazwa polska."
+            })
+
+        return attrs

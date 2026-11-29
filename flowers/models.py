@@ -1,6 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
-from django.core.validators import MinValueValidator
+from django.core.validators import MinValueValidator, MaxValueValidator
 
 
 class Category(models.Model):
@@ -12,6 +12,19 @@ class Category(models.Model):
     class Meta:
         verbose_name = "Kategoria"
         verbose_name_plural = "Kategorie"
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class Color(models.Model):
+    name = models.CharField(max_length=50, unique=True, verbose_name="Nazwa koloru")
+    slug = models.SlugField(max_length=60, unique=True, verbose_name="Slug koloru")
+
+    class Meta:
+        verbose_name = "Kolor"
+        verbose_name_plural = "Kolory"
         ordering = ['name']
 
     def __str__(self):
@@ -33,6 +46,12 @@ class Flower(models.Model):
         on_delete=models.CASCADE,
         related_name="added_flowers",
         verbose_name="Dodane przez"
+    )
+    colors = models.ManyToManyField(
+        Color,
+        related_name="flowers",
+        blank=True,
+        verbose_name="Kolory kwiatów"
     )
     description = models.TextField(verbose_name="Opis")
     height_cm = models.PositiveIntegerField(
@@ -57,3 +76,33 @@ class Flower(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.latin_name})" if self.latin_name else self.name
+
+
+class CareGuide(models.Model):
+    LIGHT_CHOICES = (
+        ('slonce', 'Pełne słońce'),
+        ('polcien', 'Półcień'),
+        ('cien', 'Cień'),
+    )
+
+    flower = models.OneToOneField(
+        Flower,
+        on_delete=models.CASCADE,
+        related_name="care_guide",
+        verbose_name="Kwiat"
+    )
+    light = models.CharField(max_length=10, choices=LIGHT_CHOICES, default='polcien', verbose_name="Nasłonecznienie")
+    watering_per_week = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(7)],
+        default=2,
+        verbose_name="Podlewanie (razy w tygodniu)"
+    )
+    is_pet_safe = models.BooleanField(default=False, verbose_name="Bezpieczny dla zwierząt")
+    tips = models.TextField(blank=True, verbose_name="Dodatkowe porady")
+
+    class Meta:
+        verbose_name = "Porada pielęgnacyjna"
+        verbose_name_plural = "Porady pielęgnacyjne"
+
+    def __str__(self):
+        return f"Pielęgnacja: {self.flower.name}"
