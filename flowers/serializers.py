@@ -162,3 +162,32 @@ class FlowerModelSerializer(serializers.ModelSerializer):
             })
 
         return attrs
+
+
+class FlowerListSerializer(serializers.ModelSerializer):
+    # serializator listy
+    category_name = serializers.ReadOnlyField(source='category.name')
+    colors_count = serializers.IntegerField(source='colors.count', read_only=True)
+    short_description = serializers.SerializerMethodField()
+    price_category = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Flower
+        fields = [
+            'id', 'name', 'latin_name', 'slug', 'category_name', 'price',
+            'price_category', 'is_available', 'short_description', 'colors_count'
+        ]
+
+    # skrót opisu
+    def get_short_description(self, obj) -> str:
+        if len(obj.description) > 80:
+            return obj.description[:80] + "..."
+        return obj.description
+
+    # tani / średni / drogi
+    def get_price_category(self, obj) -> str:
+        if obj.price < 20:
+            return "tani"
+        elif obj.price < 100:
+            return "średni"
+        return "drogi"

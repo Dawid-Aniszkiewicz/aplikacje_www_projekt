@@ -1,17 +1,26 @@
-from django.urls import path
-from . import views, api_views
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from . import views, cbv_views
+from .viewsets import CategoryViewSet, ColorViewSet, CareGuideViewSet, FlowerViewSet
 
 app_name = 'flowers'
 
+# Inicjalizujemy router i rejestrujemy nasze ViewSety (generuje trasy względne: categories/, flowers/...)
+router = DefaultRouter()
+router.register(r'categories', CategoryViewSet, basename='category')
+router.register(r'colors', ColorViewSet, basename='color')
+router.register(r'care-guides', CareGuideViewSet, basename='careguide')
+router.register(r'flowers', FlowerViewSet, basename='flower')
+
 urlpatterns = [
-    # Widoki HTML (MVT)
+    # 1. Tradycyjne widoki HTML (MVT) z Lab 3
     path('', views.flower_list, name='flower-list'),
     path('kwiat/<slug:slug>/', views.flower_detail, name='flower-detail'),
     path('about/', views.about_view, name='flowers-about'),
 
-    # Endpointy REST API (DRF - Widoki funkcyjne)
-    path('api/flowers/', api_views.flower_list_create_api, name='api-flower-list-create'),
-    path('api/flowers/<int:pk>/', api_views.flower_detail_api, name='api-flower-detail'),
-    path('api/categories/', api_views.category_list_api, name='api-category-list'),
-    path('api/categories/<int:pk>/', api_views.category_detail_api, name='api-category-detail'),
+    # 2. Statystyki (APIView)
+    path('api/v1/summary/', cbv_views.CatalogSummaryAPIView.as_view(), name='api-summary'),
+
+    # 3. Profesjonalne REST API oparte na ViewSets i Routerze osadzone pod prefiksem wersji v1
+    path('api/v1/', include(router.urls)),
 ]
