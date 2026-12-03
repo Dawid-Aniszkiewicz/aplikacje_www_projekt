@@ -2,6 +2,7 @@ from rest_framework import serializers
 from django.utils import timezone
 from .models import Category, Color, Flower, CareGuide
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 
 
 class FlowerSerializer(serializers.Serializer):
@@ -111,7 +112,7 @@ class FlowerModelSerializer(serializers.ModelSerializer):
             'description', 'height_cm', 'price', 'price_category', 'is_available',
             'care_guide', 'days_in_catalog', 'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'added_by', 'created_at', 'updated_at']
 
     def get_price_category(self, obj) -> str:
         """Zwraca kategorię cenową kwiatu: tani, średni lub drogi."""
@@ -191,3 +192,57 @@ class FlowerListSerializer(serializers.ModelSerializer):
         elif obj.price < 100:
             return "średni"
         return "drogi"
+
+
+class UserRegistrationSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(
+        write_only=True,
+        required=True,
+        validators=[validate_password],
+        style={'input_type': 'password'}
+    )
+    password_confirm = serializers.CharField(
+        write_only=True,
+        required=True,
+        style={'input_type': 'password'}
+    )
+
+    class Meta:
+        model = User
+        fields = [
+            'id', 'username', 'email', 'first_name', 'last_name',
+            'password', 'password_confirm'
+        ]
+
+    def validate_email(self, value):
+        if value and User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Użytkownik z tym adresem e-mail już istnieje.")
+        return value
+
+    def validate(self, attrs):
+        if attrs['password'] != attrs['password_confirm']:
+            raise serializers.ValidationError({"password_confirm": "Podane hasła nie są identyczne."})
+        return attrs
+
+    def create(self, validated_data):
+        validated_data.pop('password_confirm')
+
+        # Tworzenie użytkownika z bezpiecznym haszowaniem hasła (PBKDF2)
+        user = User.objects.create_user(
+            username=validated_data['username'],
+            email=validated_data.get('email', ''),
+            password=validated_data['password'],
+            first_name=validated_data.get('first_name', ''),
+            last_name=validated_data.get('last_name', '')
+        )
+        return user
+
+
+class CurrentUserSerializer(serializers.ModelSerializer):
+    # dane zalogowanego użytkownika
+    flowers_count = serializers.IntegerField(source='added_flowers.count', read_only=True)
+
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'date_joined', 'flowers_count']
+        read_only_fields = ['id', 'username', 'date_joined']

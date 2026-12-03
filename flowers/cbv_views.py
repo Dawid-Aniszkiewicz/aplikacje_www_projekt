@@ -1,8 +1,11 @@
+from django.contrib.auth.models import User
 from django.db.models import Avg, Count, Max, Min, Q
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
+from rest_framework import status, generics
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from .models import Category, Color, Flower, CareGuide
+from .serializers import UserRegistrationSerializer, CurrentUserSerializer
 
 
 class CatalogSummaryAPIView(APIView):
@@ -35,3 +38,19 @@ class CatalogSummaryAPIView(APIView):
                 {"category": c.name, "available_flowers": c.available_flowers} for c in categories
             ],
         }, status=status.HTTP_200_OK)
+
+
+class UserRegisterView(generics.CreateAPIView):
+    """Publiczny endpoint rejestracji nowych użytkowników."""
+    queryset = User.objects.all()
+    serializer_class = UserRegistrationSerializer
+    permission_classes = [AllowAny]
+
+
+class CurrentUserProfileView(generics.RetrieveUpdateAPIView):
+    # profil zalogowanego: GET / PUT / PATCH /flowers/api/me/
+    serializer_class = CurrentUserSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self):
+        return self.request.user

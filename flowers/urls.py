@@ -21,6 +21,11 @@ urlpatterns = [
     # 2. Statystyki (APIView)
     path('api/v1/summary/', cbv_views.CatalogSummaryAPIView.as_view(), name='api-summary'),
 
+    # rejestracja i profil
+    path('api/register/', cbv_views.UserRegisterView.as_view(), name='api-register'),
+    path('api/me/', cbv_views.CurrentUserProfileView.as_view(), name='api-me'),
+
     # 3. Profesjonalne REST API oparte na ViewSets i Routerze osadzone pod prefiksem wersji v1
+    # Wszystkie trasy z routera otrzymują tu prefiks 'api/v1/' -> np. /flowers/api/v1/flowers/
     path('api/v1/', include(router.urls)),
 ]

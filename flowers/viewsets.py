@@ -1,6 +1,7 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticatedOrReadOnly, IsAuthenticated
 from .models import Category, Color, Flower, CareGuide
 from .serializers import (
     CategorySerializer, ColorSerializer, CareGuideSerializer,
@@ -53,13 +54,14 @@ class FlowerViewSet(viewsets.ModelViewSet):
     oraz niestandardowymi akcjami biznesowymi.
     """
     queryset = Flower.objects.select_related('category', 'added_by', 'care_guide').prefetch_related('colors').all()
+    permission_classes = [IsAuthenticatedOrReadOnly]
 
     def get_serializer_class(self):
         """
         Dla listy kwiatów oraz akcji zwracających kolekcje używamy lżejszego FlowerListSerializer.
         Dla szczegółów (retrieve) oraz zapisu (create, update, partial_update) używamy FlowerModelSerializer.
         """
-        if self.action in ['list', 'recommended']:
+        if self.action in ['list', 'recommended', 'my_flowers']:
             return FlowerListSerializer
         return FlowerModelSerializer
 
@@ -103,3 +105,20 @@ class FlowerViewSet(viewsets.ModelViewSet):
             "message": f"Kwiat '{flower.name}' jest teraz {status_text}.",
             "is_available": flower.is_available
         }, status=status.HTTP_200_OK)
+
+    def perform_create(self, serializer):
+        """Automatyczne powiązanie tworzonego kwiatu z zalogowanym użytkownikiem."""
+        serializer.save(added_by=self.request.user)
+
+    # kwiaty dodane przez zalogowanego: GET /flowers/api/v1/flowers/my_flowers/
+    @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
+    def my_flowers(self, request):
+        flowers = self.get_queryset().filter(added_by=request.user).order_by('-created_at')
+
+        # ?is_available=false -> tylko niedostępne
+        is_available = request.query_params.get('is_available')
+        if is_available is not None:
+            flowers = flowers.filter(is_available=is_available.lower() == 'true')
+
+        serializer = self.get_serializer(flowers, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
