@@ -10,7 +10,7 @@ router = DefaultRouter()
 router.register(r'categories', CategoryViewSet, basename='category')
 router.register(r'colors', ColorViewSet, basename='color')
 router.register(r'care-guides', CareGuideViewSet, basename='careguide')
-router.register(r'flowers', FlowerViewSet, basename='flower')
+router.register(r'flowers', FlowerViewSet, basename='api-flower')
 
 urlpatterns = [
     # 1. Tradycyjne widoki HTML (MVT) z Lab 3
