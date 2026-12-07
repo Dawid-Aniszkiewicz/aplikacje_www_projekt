@@ -91,3 +91,13 @@ a szczegóły kwiatu – kolory, poradę pielęgnacyjną i liczbę dni w katalog
 - nazwa łacińska może zawierać tylko litery i spacje i musi zaczynać się wielką literą,
 - dostępny kwiat musi mieć cenę większą niż 0.00 PLN,
 - nazwa łacińska nie może być taka sama jak nazwa polska.
+
+## Testy
+
+```bash
+python manage.py test flowers
+```
+
+12 testów automatycznych (`APITestCase`) w `flowers/tests/test_api.py` sprawdza m.in. listę i dodawanie kwiatów,
+walidację danych, logowanie tokenem, rejestrację, `/api/me/`, rekomendacje, statystyki i strony HTML
+(kody 200, 201, 204, 400, 401, 404). Testy działają na osobnej, tymczasowej bazie.
