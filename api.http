@@ -1,0 +1,144 @@
+@baseUrl = http://127.0.0.1:8000
+@token = {{login.response.body.access}}
+
+### 1. Rejestracja nowego konta (drugi raz da 400 - konto już istnieje)
+POST {{baseUrl}}/flowers/api/register/
+Content-Type: application/json
+
+{
+    "username": "jan_kowalski",
+    "email": "jan@example.com",
+    "password": "MojeSilneHaslo123!",
+    "password_confirm": "MojeSilneHaslo123!"
+}
+
+### 2. Logowanie - token zapisuje się sam
+# @name login
+POST {{baseUrl}}/api/token/
+Content-Type: application/json
+
+{
+    "username": "jan_kowalski",
+    "password": "MojeSilneHaslo123!"
+}
+
+### 3. Odświeżenie tokena
+POST {{baseUrl}}/api/token/refresh/
+Content-Type: application/json
+
+{
+    "refresh": "{{login.response.body.refresh}}"
+}
+
+### 4. Profil zalogowanego
+GET {{baseUrl}}/flowers/api/me/
+Authorization: Bearer {{token}}
+
+### 5. Edycja profilu
+PATCH {{baseUrl}}/flowers/api/me/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "first_name": "Jan",
+    "last_name": "Kowalski"
+}
+
+### 6. Profil bez tokena -> 401
+GET {{baseUrl}}/flowers/api/me/
+
+### 7. Lista kwiatów (bez logowania)
+GET {{baseUrl}}/flowers/api/v1/flowers/
+
+### 8. Szczegóły kwiatu
+GET {{baseUrl}}/flowers/api/v1/flowers/1/
+
+### 9. Rekomendacje do cienia
+GET {{baseUrl}}/flowers/api/v1/flowers/recommended/?light=cien
+
+### 10. Rekomendacje do słońca, bezpieczne dla zwierząt
+GET {{baseUrl}}/flowers/api/v1/flowers/recommended/?light=slonce&pet_safe=true
+
+### 11. Rekomendacje bez parametru -> 400
+GET {{baseUrl}}/flowers/api/v1/flowers/recommended/
+
+### 12. Statystyki katalogu
+GET {{baseUrl}}/flowers/api/v1/summary/
+
+### 13. Kategorie z liczbą kwiatów
+GET {{baseUrl}}/flowers/api/v1/categories/
+
+### 14. Dodanie kwiatu bez tokena -> 401
+POST {{baseUrl}}/flowers/api/v1/flowers/
+Content-Type: application/json
+
+{
+    "name": "Mak",
+    "latin_name": "Papaver",
+    "slug": "mak",
+    "category": 1,
+    "description": "Czerwony mak polny",
+    "height_cm": 60,
+    "price": "5.00"
+}
+
+### 15. Dodanie kwiatu z tokenem -> 201 (autor ustawia się sam)
+# @name newFlower
+POST {{baseUrl}}/flowers/api/v1/flowers/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "name": "Mak",
+    "latin_name": "Papaver",
+    "slug": "mak",
+    "category": 1,
+    "description": "Czerwony mak polny",
+    "height_cm": 60,
+    "price": "5.00",
+    "color_ids": [1]
+}
+
+### 16. Walidacja: cena 0 -> 400
+PATCH {{baseUrl}}/flowers/api/v1/flowers/{{newFlower.response.body.id}}/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "price": "0"
+}
+
+### 17. Walidacja: za wysoki kwiat i zła nazwa łacińska -> 400
+PATCH {{baseUrl}}/flowers/api/v1/flowers/{{newFlower.response.body.id}}/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "height_cm": 900,
+    "latin_name": "papaver1"
+}
+
+### 18. Poprawna zmiana ceny -> 200
+PATCH {{baseUrl}}/flowers/api/v1/flowers/{{newFlower.response.body.id}}/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "price": "7.50"
+}
+
+### 19. Przełączenie dostępności
+POST {{baseUrl}}/flowers/api/v1/flowers/{{newFlower.response.body.id}}/toggle_available/
+Authorization: Bearer {{token}}
+
+### 20. Moje kwiaty
+GET {{baseUrl}}/flowers/api/v1/flowers/my_flowers/
+Authorization: Bearer {{token}}
+
+### 21. Usunięcie kategorii z kwiatami -> 400
+DELETE {{baseUrl}}/flowers/api/v1/categories/1/
+Authorization: Bearer {{token}}
+
+### 22. Usunięcie dodanego kwiatu -> 204
+DELETE {{baseUrl}}/flowers/api/v1/flowers/{{newFlower.response.body.id}}/
+Authorization: Bearer {{token}}
